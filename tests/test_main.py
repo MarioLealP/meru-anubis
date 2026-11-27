@@ -13,11 +13,19 @@ from anubis.core.checks import Kind, Limits
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 LIMITS = Limits(stuck_after=timedelta(days=1), purge_grace=timedelta(days=1))
 ITEMS = {
-    "planned": [{"id": "00000000-0000-0000-0000-000000000001", "key": "fresh", "status": "planned"}],
+    "planned": [
+        {"id": "00000000-0000-0000-0000-000000000001", "key": "fresh", "status": "planned"},
+        {"id": "00000000-0000-0000-0000-000000000004", "key": "hostbin", "status": "planned"},
+    ],
     "decommissioning": [{"id": "00000000-0000-0000-0000-000000000002", "key": "kitsune", "status": "decommissioning"}],
     "retained": [{"id": "00000000-0000-0000-0000-000000000003", "key": "golem", "status": "retained"}],
 }
-SINCE = {"1": "2026-12-10T11:00:00Z", "2": "2026-12-01T00:00:00Z", "3": "2026-11-03T22:20:00Z"}
+SINCE = {
+    "1": "2026-12-10T11:00:00Z",
+    "2": "2026-12-01T00:00:00Z",
+    "3": "2026-11-03T22:20:00Z",
+    "4": "2026-11-14T11:09:00Z",
+}
 OLD_DEPLOYMENT = "clockmost/charon/deployment/charon"
 
 
@@ -59,6 +67,7 @@ REQUESTS = {
     "golem": "metadata:\n  name: golem\n  removedAt: 2026-11-03T22:15:36Z\nspec:\n  removed: true\n",
     "lostapp": "metadata:\n  name: lostapp\nspec:\n  owner: mario\n",
     "stillgone": "metadata:\n  name: stillgone\nspec:\n  owner: mario\n",
+    "hostbin": "metadata:\n  name: hostbin\nspec:\n  owner: mario\n  template: nuwa/binary\n",
 }
 
 
@@ -89,7 +98,8 @@ def weigh(gitea=gitea_handler, *, give: bool = True) -> tuple[list, FakeThoth]:
 
 def test_a_pass_reports_stuck_and_unseen_in_a_stable_order():
     findings, _ = weigh()
-    # fresh is planned for an hour: fine. kitsune decommissioning 9 days, golem 37 days past removal.
+    # fresh is planned for an hour: fine. hostbin is planned for weeks, but a host binary never leaves planned: fine.
+    # kitsune decommissioning 9 days, golem 37 days past removal.
     assert [(f.kind, f.app) for f in findings] == [
         (Kind.MISSING, "lostapp"),
         (Kind.MISSING, "stillgone"),
@@ -131,3 +141,16 @@ def test_main_exits_with_the_pass_result(monkeypatch: pytest.MonkeyPatch, code: 
 def test_only_planned_decommissioning_and_retained_apps_can_be_stuck():
     _, fake = weigh()
     assert sorted(fake.asked) == ["decommissioning", "planned", "retained"]  # active and stopped apps are present
+
+
+def test_a_planned_app_is_stuck_once_its_request_is_no_host_binary():
+    requests = dict(REQUESTS, hostbin="metadata:\n  name: hostbin\nspec:\n  owner: mario\n  template: nuwa/upstream\n")
+
+    def gitea(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/api/v1/repos/Meru/requests":
+            return httpx2.Response(200, json={})
+        name = request.url.path.rsplit("/", 1)[1].removesuffix(".yaml")
+        return httpx2.Response(200, text=requests[name]) if name in requests else httpx2.Response(404)
+
+    findings, _ = weigh(gitea=gitea)
+    assert (Kind.ONBOARDING, "hostbin") in [(f.kind, f.app) for f in findings]
