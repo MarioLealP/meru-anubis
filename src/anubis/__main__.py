@@ -39,6 +39,8 @@ def weigh(
     findings = judge_unseen(thoth, requests, lookups, give=give)
     for status in ("planned", "decommissioning"):
         for app in thoth.apps(status):
+            if status == "planned" and _host_binary(requests, app.key):
+                continue  # planned forever by design (caddy, vector, ...: 5 false onboarding-stuck from 2026-11-15)
             if finding := stuck(app.key, status, thoth.since(app), now, limits):
                 findings.append(finding)
     for app in thoth.apps("retained"):
@@ -67,6 +69,12 @@ def judge_unseen(thoth: Thoth, requests: RequestFiles, lookups: Lookups, *, give
         if decision.finding:
             findings.append(decision.finding)
     return findings
+
+
+def _host_binary(requests: RequestFiles, app: str) -> bool:
+    """Whether the app's live request builds a host binary, which nothing in k3s ever confirms."""
+    request = requests.read(app)
+    return request is not None and not request.spec.removed and request.host_binary
 
 
 def _declared(requests: RequestFiles, item: Item) -> bool:

@@ -1,4 +1,6 @@
-"""An app's request on Meru/requests' main, only the fields that date a retired app (D116): removedAt + retention.
+"""An app's request on Meru/requests' main, only the fields Anubis needs: removedAt, retention and the template.
+
+removedAt + retention date a retired app (D116); the template tells a host binary, which no scanner ever sees.
 
 Read loosely on purpose, as Charon does: Shikigami's gate has already checked the files, and a new field must not stop
 a pass.
@@ -24,6 +26,7 @@ class _Metadata(Incoming):
 class _Spec(Incoming):
     removed: bool = False
     retention: Days = "30d"  # the same default as the request format
+    template: str | None = None
 
 
 class AppRequest(Incoming):
@@ -31,6 +34,11 @@ class AppRequest(Incoming):
 
     metadata: _Metadata
     spec: _Spec
+
+    @property
+    def host_binary(self) -> bool:
+        """Built for the host, nothing in k3s (template nuwa/binary): no scanner ever sees it, so it stays planned."""
+        return self.spec.template == "nuwa/binary"
 
     @property
     def retention(self) -> timedelta:
