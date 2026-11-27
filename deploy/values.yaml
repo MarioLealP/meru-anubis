@@ -7,8 +7,8 @@ name: anubis
 owner: mario
 image:
   repository: zot.clockmost.com/meru/anubis
-  digest: sha256:987aec4db124edee00c847b68bc8f27f531c7ea62fd8636758ee0af2f9738954
-  tag: "2b7c7d529ba1"
+  digest: sha256:e5f1000445079ebec788ecf11c74d0d5eb1a11e7493c81bf844ba947a1e39a2e
+  tag: "a22843202efb"
 # A daily pass (D107's shape, D114), not a service: a CronJob, no Service, no probes. 11:30 Lisbon - half an hour after
 # Charon's 11:00 pass, so a purge that ran today is already seen, and when the server is on.
 job:
