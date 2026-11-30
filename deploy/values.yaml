@@ -5,6 +5,7 @@
 # pod waits on an image that doesn't exist yet).
 name: anubis
 owner: mario
+enabled: false # retired (D85): no workload until Charon purges the namespace
 image:
   repository: zot.clockmost.com/meru/anubis
   digest: sha256:e5f1000445079ebec788ecf11c74d0d5eb1a11e7493c81bf844ba947a1e39a2e
